@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090909"><title>Stranger Connect</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body><main class="shell">
+<header class="topbar"><div class="brand"><span class="brand-mark">S</span><div><strong>STRANGER CONNECT</strong><small>שיחות אקראיות מכל העולם</small></div></div><a href="/admin" class="admin-link">ניהול</a></header>
+<section class="intro"><p class="eyebrow">RANDOM VIDEO CHAT</p><h1>מכירים אנשים חדשים.<br><em>בשיחה אחת.</em></h1><p class="sub">מתחברים באקראי לשיחות וידאו וקול.</p></section>
+<section class="video-grid">
+<article class="video-card"><video id="remoteVideo" autoplay playsinline></video><div class="video-placeholder" id="remotePlaceholder"><span>◎</span><b>ממתינים לחיבור...</b><small>האדם הבא שתכירו</small></div><label>הצד השני</label></article>
+<article class="video-card"><video id="localVideo" autoplay muted playsinline></video><div class="video-placeholder" id="localPlaceholder"><span>◉</span><b>המצלמה שלך</b><small>התצוגה תופיע לאחר אישור</small></div><label>את/ה</label></article>
+</section>
+<section class="controls"><div class="status-line"><span class="pulse" id="statusDot"></span><span id="status">מוכן להתחברות</span></div>
+<div class="button-row"><button id="startBtn" class="primary">התחלת שיחה ←</button><button id="nextBtn" class="secondary" disabled>הבא/ה</button></div>
+<div class="media-row"><button id="micBtn" class="media-btn" disabled>🎙 <span>השתקת מיקרופון</span></button><button id="cameraBtn" class="media-btn" disabled>▣ <span>כיבוי מצלמה</span></button><button id="screenBtn" class="media-btn" disabled>▤ <span>שיתוף מסך</span></button><button id="stopBtn" class="media-btn stop" disabled>✕ <span>עצירה</span></button></div>
+</section>
+<section class="chat-panel"><div class="chat-heading"><strong>צ׳אט</strong><span>הודעות טקסט</span></div><div id="messages" class="messages"><p class="system-message">שמרו על כבוד הדדי. אל תשתפו פרטים אישיים.</p></div><form id="chatForm" class="chat-form"><input id="chatInput" maxlength="1000" placeholder="כתבו הודעה..." autocomplete="off" disabled><button id="sendBtn" type="submit" disabled>שליחה</button></form></section>
+<footer><span>היו אדיבים ושמרו על הפרטיות שלכם.</span><button id="reportBtn" class="report" disabled>⚑ דיווח</button></footer>
+<p class="disclaimer">אב-טיפוס. יש להשתמש ב-HTTPS בפריסה ציבורית. מזהה החסימה המקומי אינו תחליף לחשבונות מאומתים.</p>
+</main><script src="/static/app.js"></script></body></html>
