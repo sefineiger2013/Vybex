@@ -5,8 +5,34 @@
 <meta name="theme-color" content="#090909"><title>Stranger Connect</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body><main class="shell">
-<header class="topbar"><div class="brand"><span class="brand-mark">S</span><div><strong>STRANGER CONNECT</strong><small>שיחות אקראיות מכל העולם</small></div></div><a href="/admin" class="admin-link">ניהול</a></header>
+<body class="auth-locked"><main class="shell">
+<header class="topbar"><div class="brand"><span class="brand-mark">S</span><div><strong>STRANGER CONNECT</strong><small>שיחות אקראיות מכל העולם</small></div></div></header>
+<section id="authPanel" class="auth-panel">
+  <div id="authForms">
+    <h2>כניסה ל־VYBEX</h2>
+    <p>התחברו לחשבון שלכם או צרו חשבון חדש.</p>
+    <form id="loginForm">
+      <input id="loginName" placeholder="שם משתמש או אימייל" required autocomplete="username">
+      <input id="loginPassword" type="password" placeholder="סיסמה" required autocomplete="current-password">
+      <button class="primary" type="submit">התחברות</button>
+    </form>
+    <button id="anonymousButton" type="button" class="secondary">כניסה אנונימית</button>
+    <button id="showRegister" type="button" class="secondary">יצירת חשבון חדש</button>
+    <form id="registerForm" hidden>
+      <input id="registerName" placeholder="שם משתמש" minlength="3" maxlength="24" required autocomplete="username">
+      <input id="registerEmail" type="email" placeholder="כתובת אימייל" required autocomplete="email">
+      <input id="registerPassword" type="password" placeholder="סיסמה — לפחות 10 תווים" minlength="10" required autocomplete="new-password">
+      <button class="primary" type="submit">הרשמה</button>
+      <button id="showLogin" type="button" class="secondary">חזרה להתחברות</button>
+    </form>
+    <p id="authMessage" role="status"></p>
+  </div>
+  <div id="authLoggedIn" hidden>
+    <strong id="authWelcome"></strong>
+    <button id="logoutButton" type="button" class="secondary">התנתקות</button>
+  </div>
+</section>
+
 <section class="intro"><p class="eyebrow">RANDOM VIDEO CHAT</p><h1>מכירים אנשים חדשים.<br><em>בשיחה אחת.</em></h1><p class="sub">מתחברים באקראי לשיחות וידאו וקול.</p></section>
 <section class="video-grid">
 <article class="video-card"><video id="remoteVideo" autoplay playsinline></video><div class="video-placeholder" id="remotePlaceholder"><span>◎</span><b>ממתינים לחיבור...</b><small>האדם הבא שתכירו</small></div><label>הצד השני</label></article>
@@ -19,4 +45,4 @@
 <section class="chat-panel"><div class="chat-heading"><strong>צ׳אט</strong><span>הודעות טקסט</span></div><div id="messages" class="messages"><p class="system-message">שמרו על כבוד הדדי. אל תשתפו פרטים אישיים.</p></div><form id="chatForm" class="chat-form"><input id="chatInput" maxlength="1000" placeholder="כתבו הודעה..." autocomplete="off" disabled><button id="sendBtn" type="submit" disabled>שליחה</button></form></section>
 <footer><span>היו אדיבים ושמרו על הפרטיות שלכם.</span><button id="reportBtn" class="report" disabled>⚑ דיווח</button></footer>
 <p class="disclaimer">אב-טיפוס. יש להשתמש ב-HTTPS בפריסה ציבורית. מזהה החסימה המקומי אינו תחליף לחשבונות מאומתים.</p>
-</main><script src="/static/app.js"></script></body></html>
+</main><script src="/static/auth.js"></script><script src="/static/app.js"></script></body></html>

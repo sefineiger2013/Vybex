@@ -23,6 +23,8 @@ DB_PATH = Path(os.getenv("DATABASE_PATH", "data/app.db"))
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="Stranger Connect", version="1.1.0")
+from app.auth import router as auth_router, current_user
+app.include_router(auth_router)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 security = HTTPBasic()
 
@@ -71,17 +73,11 @@ def init_db():
 init_db()
 
 
-def admin_auth(credentials: HTTPBasicCredentials = Depends(security)):
-    username = os.getenv("ADMIN_USERNAME", "admin")
-    password = os.getenv("ADMIN_PASSWORD", "")
-    if not password or password == "CHANGE-THIS-TO-A-LONG-RANDOM-PASSWORD":
-        raise HTTPException(503, "Set a strong ADMIN_PASSWORD in the environment first.")
-    user_ok = secrets.compare_digest(credentials.username.encode(), username.encode())
-    pass_ok = secrets.compare_digest(credentials.password.encode(), password.encode())
-    if not (user_ok and pass_ok):
-        raise HTTPException(401, "Invalid administrator credentials",
-                            headers={"WWW-Authenticate": "Basic"})
-    return credentials.username
+def admin_auth(request: Request):
+    user = current_user(request)
+    if not user or user.get("role") not in ("owner", "admin"):
+        raise HTTPException(403, "אין הרשאה לעמוד הניהול")
+    return user["username"]
 
 
 class ReportIn(BaseModel):
@@ -154,7 +150,7 @@ def submit_report(report: ReportIn):
 
 
 @app.get("/admin")
-def admin_page():
+def admin_page(_: str = Depends(admin_auth)):
     return FileResponse(STATIC / "admin.html")
 
 
@@ -215,11 +211,43 @@ def update_report(report_id: int, payload: ReportStatusIn, actor: str = Depends(
     return {"ok": True}
 
 
+def users_blocked(account_a: str | None, account_b: str | None) -> bool:
+    if not account_a or not account_b:
+        return False
+    with db() as conn:
+        rows = conn.execute(
+            """SELECT 1 FROM user_blocks
+               WHERE (blocker_id=? AND blocked_id=?)
+                  OR (blocker_id=? AND blocked_id=?)
+               LIMIT 1""",
+            (account_a, account_b, account_b, account_a)
+        ).fetchone()
+    return rows is not None
+
+
+def websocket_account_id(ws: WebSocket) -> str | None:
+    token = ws.cookies.get("vybex_session")
+    if not token:
+        return None
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    with db() as conn:
+        row = conn.execute(
+            """SELECT users.id FROM user_sessions
+               JOIN users ON users.id=user_sessions.user_id
+               WHERE user_sessions.token_hash=?
+                 AND user_sessions.expires_at>?
+                 AND users.active=1""",
+            (token_hash, int(time.time()))
+        ).fetchone()
+    return row["id"] if row else None
+
+
 class Peer:
-    def __init__(self, websocket: WebSocket, peer_id: str, client_id: str):
+    def __init__(self, websocket: WebSocket, peer_id: str, client_id: str, account_id: str | None = None):
         self.websocket = websocket
         self.peer_id = peer_id
         self.client_id = client_id
+        self.account_id = account_id
         self.room: str | None = None
 
 
@@ -239,8 +267,8 @@ class Matchmaker:
             except Exception:
                 pass
 
-    async def add(self, ws: WebSocket, client_id: str) -> Peer:
-        peer = Peer(ws, uuid.uuid4().hex, client_id)
+    async def add(self, ws: WebSocket, client_id: str, account_id: str | None = None) -> Peer:
+        peer = Peer(ws, uuid.uuid4().hex, client_id, account_id)
         async with self.lock:
             self.peers[peer.peer_id] = peer
             self.waiting.append(peer.peer_id)
@@ -253,12 +281,18 @@ class Matchmaker:
             if not current or current.room:
                 return
             partner_id = None
+            skipped = []
             while self.waiting:
                 candidate = self.waiting.pop(0)
                 other = self.peers.get(candidate)
-                if candidate != peer_id and other and not other.room:
-                    partner_id = candidate
-                    break
+                if candidate == peer_id or not other or other.room:
+                    continue
+                if users_blocked(current.account_id, other.account_id):
+                    skipped.append(candidate)
+                    continue
+                partner_id = candidate
+                break
+            self.waiting.extend(x for x in skipped if x in self.peers and not self.peers[x].room)
             if partner_id:
                 room_id = uuid.uuid4().hex
                 self.rooms[room_id] = (partner_id, peer_id)
@@ -272,9 +306,11 @@ class Matchmaker:
             import asyncio
             await asyncio.gather(
                 self.send(a, {"type": "matched", "room": room, "initiator": True,
-                              "partner_client_id": self.peers[b].client_id}),
+                              "partner_client_id": self.peers[b].client_id,
+                              "partner_account_id": self.peers[b].account_id}),
                 self.send(b, {"type": "matched", "room": room, "initiator": False,
-                              "partner_client_id": self.peers[a].client_id})
+                              "partner_client_id": self.peers[a].client_id,
+                              "partner_account_id": self.peers[a].account_id})
             )
 
     async def partner(self, peer_id: str) -> str | None:
@@ -365,7 +401,8 @@ async def websocket_endpoint(ws: WebSocket):
                             "expires_at": check["expires_at"]})
         await ws.close(code=1008)
         return
-    peer = await matcher.add(ws, client_id)
+    account_id = websocket_account_id(ws)
+    peer = await matcher.add(ws, client_id, account_id)
     await ws.send_json({"type": "ready", "peer_id": peer.peer_id})
     await matcher.match(peer.peer_id)
     try:
