@@ -1,14 +1,16 @@
-name: Build VYBEX APK
+name: Build and Publish VYBEX APK
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
-
     env:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/release-key.jks
@@ -37,12 +39,23 @@ jobs:
       - name: Build signed Release APK
         run: gradle --no-daemon -p android assembleRelease
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: VYBEX-APK
           path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: vybex-${{ github.run_number }}
+          name: VYBEX 1.0.2 (Build ${{ github.run_number }})
+          body: |
+            VYBEX Android version 1.0.2
+            versionCode: 3
+          files: android/app/build/outputs/apk/release/app-release.apk
+          fail_on_unmatched_files: true
 
       - name: Remove signing key
         if: always()
