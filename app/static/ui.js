@@ -15,14 +15,56 @@
   });
 
   const updateButton = document.getElementById("checkUpdatesButton");
-  updateButton?.addEventListener("click", () => {
+  updateButton?.addEventListener("click", async () => {
     const status = document.getElementById("updateStatus");
-    if (status) {
-      status.textContent = "בדיקת עדכונים עדיין לא חוברה לשרת גרסאות.";
+    const android = window.VybexAndroid;
+
+    if (!status) return;
+    if (!android) {
+      status.textContent = "בדיקת עדכונים זמינה מתוך אפליקציית Android בלבד.";
+      return;
+    }
+
+    updateButton.disabled = true;
+    status.textContent = "בודק אם קיימת גרסה חדשה...";
+
+    try {
+      const installedCode = Number(android.getVersionCode());
+      const response = await fetch(
+        "https://api.github.com/repos/Sefineiger2013/Vybex/releases/latest",
+        { cache: "no-store", headers: { Accept: "application/vnd.github+json" } }
+      );
+
+      if (!response.ok) throw new Error("לא ניתן לבדוק כרגע את הגרסה האחרונה.");
+
+      const release = await response.json();
+      const match = String(release.body || "").match(/versionCode\s*:\s*(\d+)/i);
+      if (!match) throw new Error("פרטי הגרסה חסרים בפרסום.");
+
+      const latestCode = Number(match[1]);
+      const apk = (release.assets || []).find(asset => asset.name === "app-release.apk");
+
+      if (latestCode <= installedCode) {
+        status.textContent = "האפליקציה מעודכנת לגרסה האחרונה.";
+        return;
+      }
+
+      if (!apk || !apk.browser_download_url.startsWith(
+        "https://github.com/Sefineiger2013/Vybex/releases/download/"
+      )) {
+        throw new Error("קובץ העדכון לא נמצא בפרסום.");
+      }
+
+      status.textContent = "נמצאה גרסה חדשה! מתחיל להוריד...";
+      if (!android.downloadAndInstall(apk.browser_download_url)) {
+        throw new Error("לא ניתן להתחיל את הורדת העדכון.");
+      }
+    } catch (error) {
+      status.textContent = error.message || "בדיקת העדכונים נכשלה. נסה שוב מאוחר יותר.";
+    } finally {
+      updateButton.disabled = false;
     }
   });
-
-
 
   // Personal backgrounds, saved locally on this device.
   const backgroundKey = "vybex-personal-backgrounds";

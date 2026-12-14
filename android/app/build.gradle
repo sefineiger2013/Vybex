@@ -20,7 +20,7 @@ android {
         applicationId 'com.vybex.app'
         minSdk 23
         targetSdk 35
-        versionCode 3
+        versionCode (System.getenv('VYBEX_VERSION_CODE')?.toInteger() ?: 3)
         versionName '1.0.2'
     }
 
@@ -39,4 +39,8 @@ android {
             minifyEnabled false
         }
     }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.15.0'
 }

@@ -36,6 +36,13 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           test -s "$ANDROID_KEYSTORE_PATH"
 
+      - name: Set version code
+        id: version
+        run: |
+          CODE=$((1000 + GITHUB_RUN_NUMBER))
+          echo "VYBEX_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+
       - name: Build signed Release APK
         run: gradle --no-daemon -p android assembleRelease
 
@@ -53,7 +60,7 @@ jobs:
           name: VYBEX 1.0.2 (Build ${{ github.run_number }})
           body: |
             VYBEX Android version 1.0.2
-            versionCode: 3
+            versionCode: ${{ steps.version.outputs.code }}
           files: android/app/build/outputs/apk/release/app-release.apk
           fail_on_unmatched_files: true
 
