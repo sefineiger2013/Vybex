@@ -80,6 +80,12 @@ def admin_auth(request: Request):
     return user["username"]
 
 
+
+class AdminRoleIn(BaseModel):
+    role: str = Field(pattern="^(user|admin)$")
+
+
+
 class ReportIn(BaseModel):
     reporter_id: str = Field(min_length=8, max_length=80)
     reported_id: str = Field(min_length=8, max_length=80)
@@ -209,6 +215,66 @@ def update_report(report_id: int, payload: ReportStatusIn, actor: str = Depends(
             ("report_status", actor, str(report_id), payload.status, int(time.time()))
         )
     return {"ok": True}
+
+
+
+def owner_auth(request: Request):
+    user = current_user(request)
+    if not user or user.get("role") != "owner":
+        raise HTTPException(403, "הפעולה מותרת לבעלים בלבד")
+    return user["username"]
+
+
+@app.get("/api/admin/users")
+def admin_users(_: str = Depends(admin_auth)):
+    with db() as conn:
+        rows = conn.execute(
+            """SELECT id, username, role, active, created_at
+               FROM users ORDER BY created_at DESC LIMIT 500"""
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@app.get("/api/admin/audit")
+def admin_audit(_: str = Depends(admin_auth)):
+    with db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM audit_log ORDER BY created_at DESC LIMIT 500"
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@app.patch("/api/admin/users/{user_id}/role")
+def set_user_role(
+    user_id: str,
+    payload: AdminRoleIn,
+    actor: str = Depends(owner_auth)
+):
+    now = int(time.time())
+    with db() as conn:
+        target = conn.execute(
+            "SELECT id, username, role FROM users WHERE id=?",
+            (user_id,)
+        ).fetchone()
+
+        if not target:
+            raise HTTPException(404, "המשתמש לא נמצא")
+        if target["role"] == "owner":
+            raise HTTPException(403, "אי אפשר לשנות את הרשאות הבעלים")
+        if target["username"] == actor:
+            raise HTTPException(400, "אי אפשר לשנות לעצמך הרשאות")
+
+        conn.execute(
+            "UPDATE users SET role=? WHERE id=?",
+            (payload.role, user_id)
+        )
+        conn.execute(
+            """INSERT INTO audit_log(action,actor,target,details,created_at)
+               VALUES(?,?,?,?,?)""",
+            ("role_change", actor, target["username"], payload.role, now)
+        )
+
+    return {"ok": True, "username": target["username"], "role": payload.role}
 
 
 def users_blocked(account_a: str | None, account_b: str | None) -> bool:

@@ -14,17 +14,18 @@
     logged.hidden = false;
     $("authWelcome").textContent =
       `שלום ${user.username} · ${user.role === "owner" ? "בעלים" : user.role === "admin" ? "מנהל" : "משתמש"}`;
-    const adminLink = $("adminLink") || document.createElement("a");
-    adminLink.id = "adminLink";
-    adminLink.href = "/admin";
-    adminLink.textContent = "⚙️ ניהול";
-    adminLink.hidden = !["owner", "admin"].includes(user.role);
-    if (!adminLink.isConnected) logged.appendChild(adminLink);
+    const canManage = ["owner", "admin"].includes(user.role);
+    const adminCard = $("adminSettingsCard");
+    const adminLink = $("adminLink");
+    if (adminCard) adminCard.hidden = !canManage;
+    if (adminLink) adminLink.hidden = !canManage;
   }
 
   function showLogin() {
     forms.hidden = false;
     logged.hidden = true;
+    const adminCard = $("adminSettingsCard");
+    if (adminCard) adminCard.hidden = true;
     $("loginForm").hidden = false;
     $("registerForm").hidden = true;
     document.body.classList.add("auth-locked");
@@ -112,11 +113,22 @@
     }
   };
 
-  $("logoutButton").onclick = async () => {
-    await fetch("/api/auth/logout", {method: "POST"});
+  async function switchAccount() {
+    try {
+      await fetch("/api/auth/logout", {method: "POST"});
+    } catch (error) {
+      console.error("Logout error:", error);
+    }
+    $("loginPassword").value = "";
+    $("registerPassword").value = "";
+    $("authPanel").hidden = false;
     showLogin();
-    say("התנתקת מהחשבון.");
-  };
+    say("התנתקת בהצלחה. אפשר להתחבר לחשבון אחר.");
+    $("loginName").focus();
+  }
+
+  $("logoutButton").onclick = switchAccount;
+  $("switchAccountButton")?.addEventListener("click", switchAccount);
 
   $("anonymousButton").onclick = () => {
     forms.hidden = true;

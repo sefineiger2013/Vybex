@@ -2,7 +2,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const $ = id => document.getElementById(id);
   const panel = $("accountPanel");
   const button = $("accountButton");
-  if (!panel || !button) return;
+  // ממשיכים גם אם אזור פתיחת החשבון חסר; שאר הכפתורים יתחברו כרגיל.
 
   const status = $("accountStatus");
   const say = msg => { if (status) status.textContent = msg; };
@@ -50,7 +50,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  button.addEventListener("click", async () => {
+  button?.addEventListener("click", async () => {
     panel.hidden = !panel.hidden;
     if (!panel.hidden) {
       try {
@@ -72,6 +72,19 @@ document.addEventListener("DOMContentLoaded", () => {
         })
       });
       say("פרטי החשבון נשמרו");
+      await loadMyPublicProfile();
+    } catch (e) { say(e.message); }
+  });
+
+  $("saveBioButton")?.addEventListener("click", async () => {
+    try {
+      const data = await api("/api/auth/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bio: $("profileBio")?.value || "" })
+      });
+      say("התיאור האישי נשמר");
+      await loadMyPublicProfile();
     } catch (e) { say(e.message); }
   });
 
@@ -85,12 +98,16 @@ document.addEventListener("DOMContentLoaded", () => {
         method: "POST",
         body: form
       });
-      say("התמונה הועלתה בהצלחה");
+      const input = $(inputId);
+      if (input) input.value = "";
+      say("הקובץ הועלה בהצלחה");
+      await loadMyPublicProfile();
     } catch (e) { say(e.message); }
   }
 
   $("uploadAvatarButton")?.addEventListener("click", () => upload("avatar", "avatarInput"));
   $("uploadBackgroundButton")?.addEventListener("click", () => upload("background", "backgroundInput"));
+  $("uploadBannerButton")?.addEventListener("click", () => upload("banner", "bannerInput"));
 
   // חיפוש משתמשים במסך החיפוש הראשי
   const searchInput = $("mainUserSearchInput");
@@ -209,15 +226,23 @@ document.addEventListener("DOMContentLoaded", () => {
       username.textContent = "@" + profile.username;
       bio.textContent = profile.bio || "עדיין אין תיאור אישי.";
 
-      if (profile.avatar_url) {
-        avatar.src = profile.avatar_url;
-      }
+      const accountUsername = $("accountUsername");
+      const profileBioInput = $("profileBio");
+      if (accountUsername) accountUsername.value = profile.username;
+      if (profileBioInput) profileBioInput.value = profile.bio || "";
+
+      const freshUrl = url => url + (url.includes("?") ? "&" : "?") + "v=" + Date.now();
+      avatar.src = profile.avatar_url ? freshUrl(profile.avatar_url) : "/static/default-avatar.png";
+
+      banner.replaceChildren();
+      banner.style.backgroundImage = "";
+      banner.style.backgroundSize = "cover";
+      banner.style.backgroundPosition = "center";
 
       if (profile.banner_url) {
-        banner.replaceChildren();
         if (profile.banner_type === "video") {
           const video = document.createElement("video");
-          video.src = profile.banner_url;
+          video.src = freshUrl(profile.banner_url);
           video.autoplay = true;
           video.muted = true;
           video.loop = true;
@@ -225,7 +250,7 @@ document.addEventListener("DOMContentLoaded", () => {
           video.className = "my-profile-banner-media";
           banner.append(video);
         } else {
-          banner.style.backgroundImage = `url("${profile.banner_url}")`;
+          banner.style.backgroundImage = `url("${freshUrl(profile.banner_url)}")`;
         }
         banner.style.backgroundSize = "cover";
         banner.style.backgroundPosition = "center";
@@ -235,6 +260,8 @@ document.addEventListener("DOMContentLoaded", () => {
       bio.textContent = error.message;
     }
   }
+
+  window.vybexRefreshMyProfile = loadMyPublicProfile;
 
   document.querySelectorAll('.nav-button[data-target="profileView"]')
     .forEach(button => button.addEventListener("click", loadMyPublicProfile));

@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -45,6 +46,15 @@ def init_auth_db():
             blocked_id TEXT NOT NULL,
             created_at INTEGER NOT NULL,
             PRIMARY KEY(blocker_id, blocked_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS user_profiles (
+            user_id TEXT PRIMARY KEY,
+            bio TEXT NOT NULL DEFAULT '',
+            avatar_url TEXT NOT NULL DEFAULT '',
+            banner_url TEXT NOT NULL DEFAULT '',
+            banner_type TEXT NOT NULL DEFAULT 'image',
+            updated_at INTEGER NOT NULL DEFAULT 0
         );
         CREATE TABLE IF NOT EXISTS password_resets (
             token_hash TEXT PRIMARY KEY,
@@ -248,14 +258,32 @@ def update_profile(request: Request, data: dict):
     user = current_user(request)
     if not user:
         raise HTTPException(401, "צריך להתחבר")
-    bio = str(data.get("bio", ""))[:300]
-    with db() as conn:
-        ensure_profile(conn, user["id"])
-        conn.execute(
-            "UPDATE user_profiles SET bio=?, updated_at=? WHERE user_id=?",
-            (bio, int(time.time()), user["id"])
-        )
-    return {"ok": True, "bio": bio}
+
+    bio = str(data.get("bio", ""))[:300] if "bio" in data else None
+    username = None
+
+    if "username" in data:
+        username = str(data.get("username", "")).strip()
+        if not re.fullmatch(r"[a-zA-Z0-9_.-]{4,24}", username):
+            raise HTTPException(400, "שם משתמש חייב להכיל 4–24 תווים באנגלית, מספרים או . _ -")
+
+    try:
+        with db() as conn:
+            ensure_profile(conn, user["id"])
+            if username is not None:
+                conn.execute(
+                    "UPDATE users SET username=? WHERE id=?",
+                    (username, user["id"])
+                )
+            if bio is not None:
+                conn.execute(
+                    "UPDATE user_profiles SET bio=?, updated_at=? WHERE user_id=?",
+                    (bio, int(time.time()), user["id"])
+                )
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, "שם המשתמש כבר תפוס")
+
+    return {"ok": True, "username": username or user["username"], "bio": bio}
 
 @router.post("/profile/image/{kind}")
 async def upload_profile_media(

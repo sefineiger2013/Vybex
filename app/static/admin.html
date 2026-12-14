@@ -1,1 +1,99 @@
-<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stranger Connect Admin</title><link rel="stylesheet" href="/static/style.css"></head><body><main class="shell"><header class="topbar"><div class="brand"><span class="brand-mark">A</span><div><strong>ADMIN CONTROL</strong><small>ניהול ודיווחים</small></div></div><a class="admin-link" href="/">חזרה לאפליקציה</a></header><section class="intro"><p class="eyebrow">MODERATION PANEL</p><h1>מרכז <em>ניהול</em></h1><p class="sub">צפייה בדיווחים, חסימות והסרת חסימות.</p></section><section class="chat-panel"><h3>חסימת משתמש</h3><form id="banForm" class="chat-form"><input id="clientId" placeholder="מזהה משתמש (client ID)" required><input id="reason" placeholder="סיבת חסימה" required><input id="hours" type="number" min="1" placeholder="שעות (ריק = לצמיתות)"><button>חסום</button></form><p id="notice" class="system-message"></p></section><section class="chat-panel"><div class="chat-heading"><strong>דיווחים אחרונים</strong><button id="refreshReports" class="media-btn">רענון</button></div><div id="reports" class="messages"></div></section><section class="chat-panel"><div class="chat-heading"><strong>חסימות פעילות</strong><button id="refreshBans" class="media-btn">רענון</button></div><div id="bans" class="messages"></div></section><p class="disclaimer">הכניסה מוגנת ב-HTTP Basic. יש להשתמש בסיסמה חזקה וב-HTTPS.</p></main><script src="/static/admin.js"></script></body></html>
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VYBEX Admin</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+*{box-sizing:border-box}
+body{background:#0b0812;color:#fff;font-family:Arial,sans-serif}
+.admin-page{width:min(100%,850px);margin:auto;padding:18px 14px 60px}
+.admin-top{display:flex;justify-content:space-between;align-items:center;padding:12px 4px 22px}
+.admin-logo{font-size:23px;font-weight:900;letter-spacing:3px;color:#d8b4fe}
+.admin-top a{color:#d8b4fe;text-decoration:none}
+.hero{padding:25px 20px;border-radius:22px;background:linear-gradient(130deg,#35105b,#171024 65%,#241044);border:1px solid #7436a1;margin-bottom:20px}
+.hero small{color:#d8b4fe;letter-spacing:2px}
+.hero h1{font-size:30px;margin:10px 0}
+.hero p{color:#c7b8d5;margin:0}
+.section{background:#171220;border:1px solid #39264c;border-radius:17px;margin:12px 0;overflow:hidden}
+.section summary{list-style:none;padding:20px;cursor:pointer;font-size:16px;font-weight:bold;display:flex;align-items:center;justify-content:space-between}
+.section summary::-webkit-details-marker{display:none}
+.section summary:after{content:"＋";color:#c084fc;font-size:22px}
+.section[open] summary:after{content:"−"}
+.section[open] summary{border-bottom:1px solid #39264c;color:#e9d5ff}
+.content{padding:15px}
+.content input{width:100%;padding:13px;margin:7px 0;background:#0d0a14;color:white;border:1px solid #49345e;border-radius:11px}
+.content button{padding:10px 14px;margin:5px 3px;background:#7026a8;color:white;border:1px solid #b56be8;border-radius:10px;font-weight:bold}
+.item{padding:14px;margin:9px 0;background:#21192c;border:1px solid #443052;border-radius:12px;overflow-wrap:anywhere}
+.item small{display:block;color:#c4b5d5;margin-top:6px}
+.muted{color:#bbaacb;padding:10px 0}
+.status{color:#d8b4fe;min-height:22px}
+.danger{background:#842b3c!important;border-color:#ef7186!important}
+</style>
+</head>
+<body>
+<main class="admin-page">
+<header class="admin-top">
+<div class="admin-logo">VYBEX <span style="color:white">ADMIN</span></div>
+<a href="/">חזרה לאפליקציה ←</a>
+</header>
+
+<section class="hero">
+<small>CONTROL CENTER</small>
+<h1>מרכז הניהול</h1>
+<p id="adminWelcome">טוען פרטי מנהל...</p>
+</section>
+
+<details class="section" open>
+<summary>👥 ניהול משתמשים</summary>
+<div class="content">
+<button id="refreshUsers">רענון משתמשים</button>
+<div id="usersList" class="muted">טוען...</div>
+</div>
+</details>
+
+<details class="section" id="adminsSection">
+<summary>🛡️ מינוי והסרת מנהלים</summary>
+<div class="content">
+<p class="muted">ניהול הרשאות מנהלים — לבעלים בלבד.</p>
+<div id="adminsList" class="muted">טוען...</div>
+</div>
+</details>
+
+<details class="section">
+<summary>🚩 דיווחים וטיפול בתלונות</summary>
+<div class="content">
+<button id="refreshReports">רענון דיווחים</button>
+<div id="reports" class="muted">טוען...</div>
+</div>
+</details>
+
+<details class="section">
+<summary>🔨 חסימות משתמשים</summary>
+<div class="content">
+<form id="banForm">
+<input id="clientId" placeholder="מזהה משתמש (client ID)" required>
+<input id="reason" placeholder="סיבת החסימה" required>
+<input id="hours" type="number" min="1" placeholder="משך בשעות — ריק לחסימה לצמיתות">
+<button type="submit">חסום משתמש</button>
+</form>
+<p id="notice" class="status"></p>
+<button id="refreshBans">רענון חסימות</button>
+<div id="bans" class="muted">טוען...</div>
+</div>
+</details>
+
+<details class="section">
+<summary>📜 היסטוריית פעולות</summary>
+<div class="content">
+<button id="refreshAudit">רענון היסטוריה</button>
+<div id="auditList" class="muted">טוען...</div>
+</div>
+</details>
+
+<p id="adminError" class="status"></p>
+</main>
+<script src="/static/admin.js"></script>
+</body>
+</html>

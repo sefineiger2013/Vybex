@@ -77,6 +77,18 @@
       </article>
     </section>
 
+  <section class="video-chat-panel" id="videoChatPanel">
+    <div class="page-heading"><span class="eyebrow">LIVE CHAT</span><h2>צ׳אט השיחה</h2><p>שלחו הודעות בזמן שיחת הווידאו.</p></div>
+    <section class="chat-panel">
+      <div class="chat-heading"><strong>הודעות</strong><span>שיחה פעילה</span></div>
+      <div id="messages" class="messages"><p class="system-message">שמרו על כבוד הדדי. אל תשתפו פרטים אישיים.</p></div>
+      <form id="chatForm" class="chat-form">
+        <input id="chatInput" maxlength="1000" placeholder="כתבו הודעה..." autocomplete="off" disabled>
+        <button id="sendBtn" type="submit" disabled>שליחה</button>
+      </form>
+    </section>
+  </section>
+
     <section class="controls">
       <div class="status-line"><span class="pulse" id="statusDot"></span><span id="status">מוכן להתחברות</span></div>
       <div class="button-row">
@@ -90,18 +102,6 @@
         <button id="stopBtn" class="media-btn stop" disabled>✕ <span>עצירה</span></button>
       </div>
       <button id="reportBtn" class="report" disabled>⚑ דיווח על משתמש</button>
-    </section>
-  </section>
-
-  <section class="view" id="chatView" data-view="chat">
-    <div class="page-heading"><span class="eyebrow">MESSAGES</span><h2>הצ׳אט שלך</h2><p>שלחו הודעות במהלך השיחה.</p></div>
-    <section class="chat-panel">
-      <div class="chat-heading"><strong>הודעות</strong><span>שיחה פעילה</span></div>
-      <div id="messages" class="messages"><p class="system-message">שמרו על כבוד הדדי. אל תשתפו פרטים אישיים.</p></div>
-      <form id="chatForm" class="chat-form">
-        <input id="chatInput" maxlength="1000" placeholder="כתבו הודעה..." autocomplete="off" disabled>
-        <button id="sendBtn" type="submit" disabled>שליחה</button>
-      </form>
     </section>
   </section>
 
@@ -124,12 +124,42 @@
       <div class="vybex-profile-main">
         <img id="myProfileAvatar" class="vybex-profile-avatar"
              src="/static/default-avatar.png" alt="תמונת פרופיל">
-        <button class="secondary profile-edit-button" type="button"
-          onclick="document.getElementById('accountButton').click(); window.vybexShowView('settingsView')">
+        <button type="button" id="accountButton" class="secondary profile-edit-button" type="button">
           ✏️ עריכת פרופיל
         </button>
         <h2 id="myProfileUsername">הפרופיל שלי</h2>
         <p id="myProfileBio">עדיין אין תיאור אישי.</p>
+      </div>
+      <div id="accountPanel" hidden>
+        <label for="accountUsername">שם משתמש</label>
+        <input id="accountUsername" placeholder="שם משתמש">
+        <h3>הפרופיל הציבורי שלי</h3>
+
+<label for="profileBio">תיאור אישי</label>
+<textarea id="profileBio" maxlength="300"
+  placeholder="ספרו קצת על עצמכם..."></textarea>
+
+<button type="button" id="saveBioButton" class="primary">שמירת תיאור</button>
+
+<h4>באנר פרופיל – תמונה או סרטון</h4>
+<input id="bannerInput" type="file"
+  accept="image/*,video/mp4,video/webm">
+<button type="button" id="uploadBannerButton" class="secondary">
+  העלאת באנר
+</button>
+
+<hr>
+
+<div id="publicProfile"></div><button type="button" id="saveAccountButton" class="primary">שמירת פרטים</button>
+        <h4>תמונת פרופיל</h4>
+        <input id="avatarInput" type="file" accept="image/*">
+        <button type="button" id="uploadAvatarButton" class="secondary">העלאת תמונה</button>
+        <h4>תמונת רקע</h4>
+        <input id="backgroundInput" type="file" accept="image/*">
+        <button type="button" id="uploadBackgroundButton" class="secondary">העלאת רקע</button>
+        <h4>משתמשים חסומים</h4>
+        <div id="blockedUsersList">טוען...</div>
+        <p id="accountStatus" role="status"></p>
       </div>
       <div class="vybex-profile-tabs">
         <button class="active" type="button">▦ התוכן שלי</button>
@@ -145,42 +175,8 @@
 
     <section class="settings-card">
       <h3>👤 החשבון שלי</h3>
-      <button id="accountButton" class="secondary">פתיחת הגדרות חשבון</button>
-      <div id="accountPanel" hidden>
-        <label for="accountUsername">שם משתמש</label>
-        <input id="accountUsername" placeholder="שם משתמש">
-        <h3>הפרופיל הציבורי שלי</h3>
+      <button type="button" id="switchAccountButton" class="secondary" type="button">🔄 החלפת חשבון</button>
 
-<label for="profileBio">תיאור אישי</label>
-<textarea id="profileBio" maxlength="300"
-  placeholder="ספרו קצת על עצמכם..."></textarea>
-
-<button id="saveBioButton" class="primary">שמירת תיאור</button>
-
-<h4>באנר פרופיל – תמונה או סרטון</h4>
-<input id="bannerInput" type="file"
-  accept="image/*,video/mp4,video/webm">
-<button id="uploadBannerButton" class="secondary">
-  העלאת באנר
-</button>
-
-<hr>
-
-<h3>🔎 חיפוש משתמשים</h3>
-<input id="userSearchInput" placeholder="חיפוש לפי שם משתמש">
-<div id="userSearchResults"></div>
-
-<div id="publicProfile"></div><button id="saveAccountButton" class="primary">שמירת פרטים</button>
-        <h4>תמונת פרופיל</h4>
-        <input id="avatarInput" type="file" accept="image/*">
-        <button id="uploadAvatarButton" class="secondary">העלאת תמונה</button>
-        <h4>תמונת רקע</h4>
-        <input id="backgroundInput" type="file" accept="image/*">
-        <button id="uploadBackgroundButton" class="secondary">העלאת רקע</button>
-        <h4>משתמשים חסומים</h4>
-        <div id="blockedUsersList">טוען...</div>
-        <p id="accountStatus" role="status"></p>
-      </div>
     </section>
 
     <section class="settings-card">
@@ -191,7 +187,7 @@
       <p id="updateStatus" role="status">בדיקת עדכונים תופעל לאחר חיבור שרת הגרסאות.</p>
     </section>
 
-    <section class="settings-card">
+    <section class="settings-card" id="adminSettingsCard" hidden>
       <h3>⚙️ ניהול</h3>
       <a id="adminLink" href="/admin" hidden>פתיחת לוח הניהול</a>
     </section>
@@ -221,9 +217,9 @@
 
 <footer><span>VYBEX · היו אדיבים ושמרו על הפרטיות.</span></footer>
 </main>
-<script src="/static/auth.js"></script>
+<script src="/static/auth.js?v=3"></script>
 <script src="/static/app.js"></script>
-<script src="/static/account.js"></script>
+<script src="/static/account.js?v=3"></script>
 <script src="/static/ui.js"></script>
 </body>
 </html>
