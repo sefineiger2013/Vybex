@@ -65,6 +65,24 @@
 
   $("registerForm").onsubmit = async event => {
     event.preventDefault();
+
+    const username = $("registerName").value.trim();
+    const email = $("registerEmail").value.trim();
+    const password = $("registerPassword").value;
+
+    if (!/^[a-zA-Z0-9_.-]{4,24}$/.test(username)) {
+      say("שם המשתמש חייב להכיל 4–24 תווים באנגלית, מספרים או _. - בלבד, ללא רווחים.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      say("נא להזין כתובת אימייל תקינה.");
+      return;
+    }
+    if (password.length < 10) {
+      say("הסיסמה חייבת להכיל לפחות 10 תווים.");
+      return;
+    }
+
     say("יוצרים חשבון...");
     try {
       const response = await fetch("/api/auth/register", {
@@ -77,7 +95,13 @@
         })
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "ההרשמה נכשלה");
+      if (!response.ok) {
+        const detail = data.detail;
+        if (Array.isArray(detail)) {
+          throw new Error("פרטי ההרשמה אינם תקינים. בדקו את שם המשתמש, האימייל והסיסמה.");
+        }
+        throw new Error(typeof detail === "string" ? detail : "ההרשמה נכשלה. בדקו את הפרטים ונסו שוב.");
+      }
       $("loginName").value = $("registerName").value.trim();
       $("registerPassword").value = "";
       $("registerForm").hidden = true;

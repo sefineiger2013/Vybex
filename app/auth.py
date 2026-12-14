@@ -7,7 +7,7 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Request, Response, UploadFile, File
 from pydantic import BaseModel, Field
 
 DB_PATH = Path(os.getenv("DATABASE_PATH", "data/app.db"))
@@ -94,7 +94,7 @@ def current_user(request: Request):
 
 
 class RegisterInput(BaseModel):
-    username: str = Field(min_length=3, max_length=24, pattern=r"^[a-zA-Z0-9_.-]+$")
+    username: str = Field(min_length=4, max_length=24, pattern=r"^[a-zA-Z0-9_.-]+$")
     email: str = Field(min_length=5, max_length=254)
     password: str = Field(min_length=10, max_length=128)
 
@@ -180,3 +180,131 @@ def me(request: Request):
     if not user:
         raise HTTPException(401, "צריך להתחבר")
     return {"ok": True, "user": user}
+
+
+# PROFILE_FEATURES_V1
+UPLOAD_DIR = Path(__file__).resolve().parent / "static" / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+with db() as conn:
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS user_profiles (
+            user_id TEXT PRIMARY KEY,
+            bio TEXT NOT NULL DEFAULT '',
+            avatar_url TEXT NOT NULL DEFAULT '',
+            banner_url TEXT NOT NULL DEFAULT '',
+            banner_type TEXT NOT NULL DEFAULT 'image',
+            updated_at INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+
+def ensure_profile(conn, user_id):
+    conn.execute(
+        "INSERT OR IGNORE INTO user_profiles(user_id) VALUES(?)",
+        (user_id,)
+    )
+
+@router.get("/search")
+def search_users(request: Request, q: str = ""):
+    user = current_user(request)
+    if not user:
+        raise HTTPException(401, "צריך להתחבר")
+    q = q.strip().lstrip("@")[:24]
+    if len(q) < 2:
+        return {"users": []}
+    with db() as conn:
+        rows = conn.execute("""
+            SELECT u.username, p.avatar_url
+            FROM users u
+            LEFT JOIN user_profiles p ON p.user_id=u.id
+            WHERE u.active=1 AND u.id<>?
+              AND u.username LIKE ? COLLATE NOCASE
+            ORDER BY u.username LIMIT 30
+        """, (user["id"], "%" + q + "%")).fetchall()
+    return {"users": [dict(r) for r in rows]}
+
+@router.get("/profile/{username}")
+def public_profile(username: str, request: Request):
+    viewer = current_user(request)
+    if not viewer:
+        raise HTTPException(401, "צריך להתחבר")
+    with db() as conn:
+        row = conn.execute("""
+            SELECT u.id, u.username, p.bio, p.avatar_url,
+                   p.banner_url, p.banner_type
+            FROM users u
+            LEFT JOIN user_profiles p ON p.user_id=u.id
+            WHERE u.username=? COLLATE NOCASE AND u.active=1
+        """, (username,)).fetchone()
+    if not row:
+        raise HTTPException(404, "המשתמש לא נמצא")
+    result = dict(row)
+    result.pop("id", None)
+    result["is_me"] = row["username"].lower() == viewer["username"].lower()
+    return {"profile": result}
+
+@router.patch("/profile")
+def update_profile(request: Request, data: dict):
+    user = current_user(request)
+    if not user:
+        raise HTTPException(401, "צריך להתחבר")
+    bio = str(data.get("bio", ""))[:300]
+    with db() as conn:
+        ensure_profile(conn, user["id"])
+        conn.execute(
+            "UPDATE user_profiles SET bio=?, updated_at=? WHERE user_id=?",
+            (bio, int(time.time()), user["id"])
+        )
+    return {"ok": True, "bio": bio}
+
+@router.post("/profile/image/{kind}")
+async def upload_profile_media(
+    kind: str, request: Request, file: UploadFile = File(...)
+):
+    user = current_user(request)
+    if not user:
+        raise HTTPException(401, "צריך להתחבר")
+
+    settings = {
+        "avatar": ({"image/jpeg", "image/png", "image/webp"}, "avatar_url"),
+        "background": ({"image/jpeg", "image/png", "image/webp"}, "banner_url"),
+        "banner": (
+            {"image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"},
+            "banner_url"
+        ),
+    }
+    if kind not in settings:
+        raise HTTPException(400, "סוג קובץ לא נתמך")
+
+    allowed, column = settings[kind]
+    content_type = (file.content_type or "").lower()
+    if content_type not in allowed:
+        raise HTTPException(400, "סוג הקובץ לא נתמך")
+
+    limit = 25 * 1024 * 1024 if content_type.startswith("video/") else 8 * 1024 * 1024
+    content = await file.read(limit + 1)
+    if not content or len(content) > limit:
+        raise HTTPException(413, "הקובץ גדול מדי או ריק")
+
+    extensions = {
+        "image/jpeg": ".jpg", "image/png": ".png",
+        "image/webp": ".webp", "video/mp4": ".mp4",
+        "video/webm": ".webm"
+    }
+    filename = user["id"] + "_" + uuid.uuid4().hex + extensions[content_type]
+    destination = UPLOAD_DIR / filename
+    destination.write_bytes(content)
+    url = "/static/uploads/" + filename
+
+    with db() as conn:
+        ensure_profile(conn, user["id"])
+        conn.execute(
+            f"UPDATE user_profiles SET {column}=?, updated_at=? WHERE user_id=?",
+            (url, int(time.time()), user["id"])
+        )
+        if kind == "banner":
+            conn.execute(
+                "UPDATE user_profiles SET banner_type=? WHERE user_id=?",
+                ("video" if content_type.startswith("video/") else "image", user["id"])
+            )
+    return {"ok": True, "url": url, "type": content_type}

@@ -34,6 +34,7 @@ let stream = null;
 let screenStream = null;
 let pc = null;
 let partnerId = null;
+let partnerUsername = null;
 let matched = false;
 let initiator = false;
 let pendingCandidates = [];
@@ -225,6 +226,11 @@ async function connect() {
 
           case "matched":
             partnerId = data.partner_client_id || null;
+            partnerUsername = data.partner_username || "משתמש אורח";
+            const profileButton = document.getElementById("partnerProfileButton");
+            const usernameLabel = document.getElementById("partnerUsername");
+            if (usernameLabel) usernameLabel.textContent = "@" + partnerUsername;
+            if (profileButton) profileButton.disabled = !data.partner_username;
             initiator = !!data.initiator;
 
             await closePC();
@@ -405,6 +411,98 @@ el.screen.onclick = async () => {
     msg(error.message);
   }
 };
+
+// חלון פרופיל ציבורי
+async function openPartnerProfile() {
+  if (!partnerUsername || partnerUsername === "משתמש אורח") return;
+
+  const modal = document.getElementById("profileModal");
+  const name = document.getElementById("profileName");
+  const bio = document.getElementById("profileBioText");
+  const avatar = document.getElementById("profileAvatar");
+  const banner = document.getElementById("profileBanner");
+
+  modal.hidden = false;
+  name.textContent = "@" + partnerUsername;
+  bio.textContent = "טוען פרופיל...";
+  avatar.hidden = true;
+  banner.replaceChildren();
+
+  try {
+    const response = await fetch(
+      "/api/auth/profile/" + encodeURIComponent(partnerUsername),
+      { credentials: "same-origin" }
+    );
+    if (!response.ok) throw new Error("לא ניתן לטעון את הפרופיל");
+
+    const data = await response.json();
+    const profile = data.profile;
+
+    name.textContent = "@" + profile.username;
+    bio.textContent = profile.bio || "עדיין אין תיאור אישי.";
+
+    if (profile.avatar_url) {
+      avatar.src = profile.avatar_url;
+      avatar.hidden = false;
+    }
+
+    if (profile.banner_url) {
+      if (profile.banner_type === "video") {
+        const video = document.createElement("video");
+        video.src = profile.banner_url;
+        video.autoplay = true;
+        video.muted = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.className = "profile-banner";
+        banner.append(video);
+      } else {
+        const image = document.createElement("img");
+        image.src = profile.banner_url;
+        image.alt = "באנר פרופיל";
+        image.className = "profile-banner";
+        banner.append(image);
+      }
+    }
+  } catch (error) {
+    bio.textContent = error.message;
+  }
+}
+
+(() => {
+  const profileButton = document.getElementById("partnerProfileButton");
+  const modal = document.getElementById("profileModal");
+  const close = document.getElementById("profileClose");
+  if (!profileButton || !modal) return;
+
+  let timer = null;
+
+  profileButton.addEventListener("pointerdown", () => {
+    if (profileButton.disabled) return;
+    timer = setTimeout(() => {
+      timer = null;
+      openPartnerProfile();
+    }, 600);
+  });
+
+  const cancel = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+  };
+
+  profileButton.addEventListener("pointerup", cancel);
+  profileButton.addEventListener("pointerleave", cancel);
+  profileButton.addEventListener("pointercancel", cancel);
+  profileButton.addEventListener("contextmenu", event => event.preventDefault());
+
+  close?.addEventListener("click", () => {
+    modal.hidden = true;
+  });
+
+  modal.addEventListener("click", event => {
+    if (event.target === modal) modal.hidden = true;
+  });
+})();
 
 el.form.onsubmit = event => {
   event.preventDefault();

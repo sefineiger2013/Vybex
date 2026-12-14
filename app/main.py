@@ -225,29 +225,29 @@ def users_blocked(account_a: str | None, account_b: str | None) -> bool:
     return rows is not None
 
 
-def websocket_account_id(ws: WebSocket) -> str | None:
+def websocket_account(ws: WebSocket) -> tuple[str | None, str | None]:
     token = ws.cookies.get("vybex_session")
     if not token:
-        return None
+        return None, None
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     with db() as conn:
         row = conn.execute(
-            """SELECT users.id FROM user_sessions
+            """SELECT users.id, users.username FROM user_sessions
                JOIN users ON users.id=user_sessions.user_id
                WHERE user_sessions.token_hash=?
                  AND user_sessions.expires_at>?
                  AND users.active=1""",
             (token_hash, int(time.time()))
         ).fetchone()
-    return row["id"] if row else None
-
+    return (row["id"], row["username"]) if row else (None, None)
 
 class Peer:
-    def __init__(self, websocket: WebSocket, peer_id: str, client_id: str, account_id: str | None = None):
+    def __init__(self, websocket: WebSocket, peer_id: str, client_id: str, account_id: str | None = None, username: str | None = None):
         self.websocket = websocket
         self.peer_id = peer_id
         self.client_id = client_id
         self.account_id = account_id
+        self.username = username
         self.room: str | None = None
 
 
@@ -267,8 +267,8 @@ class Matchmaker:
             except Exception:
                 pass
 
-    async def add(self, ws: WebSocket, client_id: str, account_id: str | None = None) -> Peer:
-        peer = Peer(ws, uuid.uuid4().hex, client_id, account_id)
+    async def add(self, ws: WebSocket, client_id: str, account_id: str | None = None, username: str | None = None) -> Peer:
+        peer = Peer(ws, uuid.uuid4().hex, client_id, account_id, username)
         async with self.lock:
             self.peers[peer.peer_id] = peer
             self.waiting.append(peer.peer_id)
@@ -286,6 +286,9 @@ class Matchmaker:
                 candidate = self.waiting.pop(0)
                 other = self.peers.get(candidate)
                 if candidate == peer_id or not other or other.room:
+                    continue
+                if current.account_id and other.account_id and current.account_id == other.account_id:
+                    skipped.append(candidate)
                     continue
                 if users_blocked(current.account_id, other.account_id):
                     skipped.append(candidate)
@@ -307,10 +310,12 @@ class Matchmaker:
             await asyncio.gather(
                 self.send(a, {"type": "matched", "room": room, "initiator": True,
                               "partner_client_id": self.peers[b].client_id,
-                              "partner_account_id": self.peers[b].account_id}),
+                              "partner_account_id": self.peers[b].account_id,
+                              "partner_username": self.peers[b].username}),
                 self.send(b, {"type": "matched", "room": room, "initiator": False,
                               "partner_client_id": self.peers[a].client_id,
-                              "partner_account_id": self.peers[a].account_id})
+                              "partner_account_id": self.peers[a].account_id,
+                              "partner_username": self.peers[a].username})
             )
 
     async def partner(self, peer_id: str) -> str | None:
@@ -401,8 +406,8 @@ async def websocket_endpoint(ws: WebSocket):
                             "expires_at": check["expires_at"]})
         await ws.close(code=1008)
         return
-    account_id = websocket_account_id(ws)
-    peer = await matcher.add(ws, client_id, account_id)
+    account_id, username = websocket_account(ws)
+    peer = await matcher.add(ws, client_id, account_id, username)
     await ws.send_json({"type": "ready", "peer_id": peer.peer_id})
     await matcher.match(peer.peer_id)
     try:
